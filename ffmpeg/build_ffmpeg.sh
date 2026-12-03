@@ -30,6 +30,10 @@
 #                                               programs anymore.
 #                                             - Use FFmpeg 6.0 as multimedia file converter, previous working version is 4.4.
 # V2.0.01     2024-04-26      DW              Use FFmpeg 7.0 as multimedia file converter, previous working version is 6.0.
+# V2.0.02     2026-12-03      DW              - Use FFmpeg 9.1 as multimedia file converter, previous working version is 7.0.
+#                                             - Don't use yasm assembler to build FFmpeg, since it is too old and without
+#                                               maintenance. It doesn't work properly on some new Linux system.
+#                                             - Minor adjustment on required tools installation.   
 #=========================================================================================================
 
 echo ""
@@ -41,19 +45,19 @@ echo `date` >> /tmp/build_ffmpeg.log
 
 #-- Ensure required utilities have installed before build FFmpeg --#
 echo "Install required utilities"
-v=`hostnamectl | grep "CentOS Stream 8" | wc -l`
+v=`hostnamectl | grep "CentOS Stream" | wc -l`
 if [[ "$v" -eq 1 ]]
 then
   dnf -y install bzip2 >> /tmp/build_ffmpeg.log
 fi
 
-v=`hostnamectl | grep "Rocky Linux 8" | wc -l`
+v=`hostnamectl | grep "Rocky Linux" | wc -l`
 if [[ "$v" -eq 1 ]]
 then
   dnf -y install bzip2 >> /tmp/build_ffmpeg.log
 fi
 
-v=`hostnamectl | grep "AlmaLinux 8" | wc -l`
+v=`hostnamectl | grep "AlmaLinux" | wc -l`
 if [[ "$v" -eq 1 ]]
 then
   dnf -y install bzip2 >> /tmp/build_ffmpeg.log
@@ -90,8 +94,8 @@ echo "Download FFmpeg and required additional libraries, please wait..."
 echo "================================================================="
 echo ""
 echo "Download FFmpeg"
-#-- FFmpeg version number, it is used for commands below. Note: Previous working version is 6.0 --#
-FF_VER="7.0"
+#-- FFmpeg version number, it is used for commands below. Note: Previous working version is 7.0 --#
+FF_VER="9.1"
 #-- Download FFmpeg source code according to 'FF_VER' --#
 curl -O https://ffmpeg.org/releases/ffmpeg-$FF_VER.tar.bz2 >> /tmp/build_ffmpeg.log
 bzip2 -d ffmpeg-$FF_VER.tar.bz2 >> /tmp/build_ffmpeg.log
@@ -139,18 +143,19 @@ make install
 make distclean
 cd "$FF_HOME"
 
-echo ""
-echo "Download and compile yasm"
-cd "$FF_HOME/ffmpeg"
-curl -O http://www.tortall.net/projects/yasm/releases/yasm-1.3.0.tar.gz >> /tmp/build_ffmpeg.log
-tar -xzvf yasm-1.3.0.tar.gz >> /tmp/build_ffmpeg.log
-rm -f yasm-1.3.0.tar.gz >> /tmp/build_ffmpeg.log
-cd yasm-1.3.0
-./configure --prefix="$FF_HOME/ffmpeg" --bindir="/usr/bin"
-make
-make install
-make distclean
-cd "$FF_HOME"
+# Phase out yasm assembler #
+#echo ""
+#echo "Download and compile yasm"
+#cd "$FF_HOME/ffmpeg"
+#curl -O http://www.tortall.net/projects/yasm/releases/yasm-1.3.0.tar.gz >> /tmp/build_ffmpeg.log
+#tar -xzvf yasm-1.3.0.tar.gz >> /tmp/build_ffmpeg.log
+#rm -f yasm-1.3.0.tar.gz >> /tmp/build_ffmpeg.log
+#cd yasm-1.3.0
+#./configure --prefix="$FF_HOME/ffmpeg" --bindir="/usr/bin"
+#make
+#make install
+#make distclean
+#cd "$FF_HOME"
 
 #-- Step 2: Build FFmpeg --#
 echo ""
@@ -163,14 +168,16 @@ mkdir -p "$FF_HOME/ffmpeg/tmp"
 chmod 777 "$FF_HOME/ffmpeg/tmp"
 export TMPDIR="$FF_HOME/ffmpeg/tmp"
 export PKG_CONFIG_PATH="$FF_HOME/ffmpeg/lib/pkgconfig"
-m=`ls -l /usr/bin/yasm | wc -l`
-if (test $m = 0)
-then  
-  #-- If 'yasm' is missing, apply option '--disable-x86asm' to bypass using yasm to build FFmpeg. --#    
-  ./configure --prefix="$FF_HOME/ffmpeg" --extra-cflags="-I$FF_HOME/ffmpeg/include" --extra-ldflags="-L$FF_HOME/ffmpeg/lib" --bindir="/usr/bin" --extra-libs="-ldl" --enable-gpl --enable-nonfree --enable-version3 --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libvorbis --disable-x86asm
-else  
-  ./configure --prefix="$FF_HOME/ffmpeg" --extra-cflags="-I$FF_HOME/ffmpeg/include" --extra-ldflags="-L$FF_HOME/ffmpeg/lib" --bindir="/usr/bin" --extra-libs="-ldl" --enable-gpl --enable-nonfree --enable-version3 --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libvorbis
-fi  
+#m=`ls -l /usr/bin/yasm | wc -l`
+#if (test $m = 0)
+#then  
+#  #-- If 'yasm' is missing, apply option '--disable-x86asm' to bypass using yasm to build FFmpeg. --#    
+#  ./configure --prefix="$FF_HOME/ffmpeg" --extra-cflags="-I$FF_HOME/ffmpeg/include" --extra-ldflags="-L$FF_HOME/ffmpeg/lib" --bindir="/usr/bin" --extra-libs="-ldl" --enable-gpl --enable-nonfree --enable-version3 --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libvorbis --disable-x86asm
+#else  
+#  ./configure --prefix="$FF_HOME/ffmpeg" --extra-cflags="-I$FF_HOME/ffmpeg/include" --extra-ldflags="-L$FF_HOME/ffmpeg/lib" --bindir="/usr/bin" --extra-libs="-ldl" --enable-gpl --enable-nonfree --enable-version3 --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libvorbis
+#fi  
+#-- Build FFmpeg without using assembler --#
+./configure --prefix="$FF_HOME/ffmpeg" --extra-cflags="-I$FF_HOME/ffmpeg/include" --extra-ldflags="-L$FF_HOME/ffmpeg/lib" --bindir="/usr/bin" --extra-libs="-ldl" --enable-gpl --enable-nonfree --enable-version3 --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libvorbis --disable-x86asm
 make
 make install
 make distclean
