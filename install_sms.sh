@@ -36,6 +36,7 @@
 # V2.0.00     2023-04-28      DW              Totally rewrite for SMS 2.0. Supported platforms are Rocky Linux 8.x, AlmaLinux 8.x (beta) and
 #                                             Ubuntu Linux 22.04.
 # V2.0.01     2026-11-25      DW              Include Ubuntu 24.04 as SMS 2.0 supported platform.
+# V2.0.02     2026-12-04      DW              Include Rocky Linux 10 as SMS 2.0 supported platform.
 #=========================================================================================================
 
 #-- Don't let screen blank --#
@@ -76,7 +77,15 @@ then
   exit 0
 fi
 
+v=`hostnamectl | grep "Rocky Linux 10" | wc -l`
+if [[ "$v" -eq 1 ]]
+then
+  chmod +x ./install_sms2_rocky_linux_10.sh
+  source ./install_sms2_rocky_linux_10.sh
+  exit 0
+fi
+
 echo "You are currently running" `hostnamectl | grep "Operating System"`
-echo "Which is not supported by SMS 2.0 yet."
+echo "Which is not yet supported by SMS 2.x."
 exit 1
 
