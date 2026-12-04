@@ -32,8 +32,9 @@
 # V2.0.01     2024-04-26      DW              Use FFmpeg 7.0 as multimedia file converter, previous working version is 6.0.
 # V2.0.02     2026-12-03      DW              - Use FFmpeg 9.1 as multimedia file converter, previous working version is 7.0.
 #                                             - Don't use yasm assembler to build FFmpeg, since it is too old and without
-#                                               maintenance. It doesn't work properly on some new Linux system.
+#                                               maintenance. It doesn't work properly on some new Linux systems.
 #                                             - Minor adjustment on required tools installation.   
+# V2.0.03     2026-12-04      DW              Further simplify required tools installation section. 
 #=========================================================================================================
 
 echo ""
@@ -45,34 +46,10 @@ echo `date` >> /tmp/build_ffmpeg.log
 
 #-- Ensure required utilities have installed before build FFmpeg --#
 echo "Install required utilities"
-v=`hostnamectl | grep "CentOS Stream" | wc -l`
+v=`hostnamectl | grep -E "CentOS|Rocky Linux|AlmaLinux|Debian|Ubuntu" | wc -l`
 if [[ "$v" -eq 1 ]]
 then
   dnf -y install bzip2 >> /tmp/build_ffmpeg.log
-fi
-
-v=`hostnamectl | grep "Rocky Linux" | wc -l`
-if [[ "$v" -eq 1 ]]
-then
-  dnf -y install bzip2 >> /tmp/build_ffmpeg.log
-fi
-
-v=`hostnamectl | grep "AlmaLinux" | wc -l`
-if [[ "$v" -eq 1 ]]
-then
-  dnf -y install bzip2 >> /tmp/build_ffmpeg.log
-fi
-
-v=`hostnamectl | grep "Debian GNU/Linux" | wc -l`
-if [[ "$v" -eq 1 ]]
-then
-  apt-get -y install bzip2 >> /tmp/build_ffmpeg.log
-fi
-
-v=`hostnamectl | grep "Ubuntu" | wc -l`
-if [[ "$v" -eq 1 ]]
-then
-  apt-get -y install bzip2 >> /tmp/build_ffmpeg.log
 fi
   
 #-- Remember the FFmpeg stored 'home' --#
