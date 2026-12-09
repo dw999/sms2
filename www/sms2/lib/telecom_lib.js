@@ -28,6 +28,8 @@
 // V1.0.04       2025-07-07      DW              Include DNS name of SMS server on the data set as using remote email gateway to send
 //                                               out email.  
 // V1.0.05       2026-01-29      DW              Refine scope of variables declare in this library. 
+// V1.0.06       2026-12-09      DW              Use hybrid PQC algorithm to communicate proxy mail server, if system setting 'use_pqc'
+//                                               is 'TRUE'.
 //#################################################################################################################################
 
 "use strict";
@@ -279,7 +281,7 @@ async function _justSendEmail(smtp_server, port, from, to, user, pass, subject, 
 }
 
 
-async function _sendEmailViaGateway(email_gateway, master_passwd, site_dns, smtp_server, port, from, to, user, pass, subject, mail_body) {
+async function _sendEmailViaGateway(email_gateway, master_passwd, site_dns, smtp_server, port, from, to, user, pass, subject, mail_body, alg_option) {
   let key, algorithm, enc_object, command, token, tk_iv, receiver, receiver_iv, m_subject, m_subject_iv, m_body, m_body_iv;  
   let site, site_iv, smtp, smtp_iv, sender, sender_iv, m_user, m_user_iv, m_pass, m_pass_iv;
   let result = {ok: true, error: ""};
@@ -323,11 +325,11 @@ async function _sendEmailViaGateway(email_gateway, master_passwd, site_dns, smtp
     enc_object = await cipher.aesEncrypt(algorithm, key, smtp_server);
     smtp = wev.base64Encode(new Uint8Array(enc_object.encrypted));
     smtp_iv = wev.base64Encode(enc_object.iv);
-    
+        
     // Note: 1. 'port' doesn't need to be encrypted and become string after transfer to remote site.                         //
     //       2. 'site_dns' is a string and can't be encoded to base64 string by using function wev.base64Encode, since it is //
     //          designed for Unit8Array objects.                                                                             // 
-    command = `curl -X POST -H 'Content-Type: application/json' -d '{"token":"${token}","tk_iv":"${tk_iv}","from":"${sender}",` + 
+    command = `curl -X POST ${alg_option} -H 'Content-Type: application/json' -d '{"token":"${token}","tk_iv":"${tk_iv}","from":"${sender}",` + 
               `"from_iv":"${sender_iv}","to":"${receiver}","to_iv":"${receiver_iv}","subject":"${m_subject}","subject_iv":"${m_subject_iv}",`+
               `"mail_body":"${m_body}","mail_body_iv":"${m_body_iv}","m_user":"${m_user}","m_user_iv":"${m_user_iv}","m_pass":"${m_pass}",` +
               `"m_pass_iv":"${m_pass_iv}","smtp":"${smtp}","smtp_iv":"${smtp_iv}","site":"${site_dns}","port":"${port}"}' ${email_gateway}`;
@@ -370,7 +372,7 @@ async function _updateMasterPasswd(conn, sys_key, sys_value) {
 
 
 exports.sendEmail = async function(smtp_server, port, from, to, user, pass, subject, mail_body) {
-  let conn, use_email_gateway, email_gateway, master_passwd, site_dns;
+  let conn, use_email_gateway, email_gateway, master_passwd, site_dns, use_pqc, pqc_alg, alg_option;
   let result = {ok: true, error: ""};
   
   try {
@@ -379,7 +381,22 @@ exports.sendEmail = async function(smtp_server, port, from, to, user, pass, subj
     use_email_gateway = await wev.getSysSettingValue(conn, 'use_email_gateway');
     email_gateway = await wev.getSysSettingValue(conn, 'email_gateway');
     
-    if (use_email_gateway.toUpperCase() == "TRUE" && email_gateway.trim() != "") {
+    if (use_email_gateway.toUpperCase().trim() == "TRUE" && email_gateway.trim() != "") {
+      // Check whether PQC encryption algorithm is used //
+      use_pqc = await wev.getSysSettingValue(conn, 'use_pqc');
+      if (use_pqc.toUpperCase().trim() == "TRUE") {
+        pqc_alg = await wev.getSysSettingValue(conn, 'pqc_alg');
+        if (pqc_alg.trim() == "") {
+          pqc_alg = "X25519MLKEM768:X25519:P-256";       
+        }
+        
+        alg_option = `--curves ${pqc_alg}`;
+      }
+      else {
+        alg_option = "";
+      }
+      
+      // Determine the master password //
       site_dns = await wev.getSiteDNS(conn, 'M');      
       master_passwd = await wev.getSysSettingValue(conn, 'master_passwd');
             
@@ -388,7 +405,7 @@ exports.sendEmail = async function(smtp_server, port, from, to, user, pass, subj
         await _updateMasterPasswd(conn, 'master_passwd', master_passwd); 
       }
     
-      result = await _sendEmailViaGateway(email_gateway, master_passwd, site_dns, smtp_server, port, from, to, user, pass, subject, mail_body);      
+      result = await _sendEmailViaGateway(email_gateway, master_passwd, site_dns, smtp_server, port, from, to, user, pass, subject, mail_body, alg_option);      
     } 
     else {
       result = await _justSendEmail(smtp_server, port, from, to, user, pass, subject, mail_body);

@@ -45,6 +45,7 @@
 --                                                 'login_token_queue' and 'web_session'.
 --                                               - Create a new table 'sess_roll_key'. 
 -- V1.0.13       2026-02-12      DW              Add a new table 'pr_session' for user password recovery operation.
+-- V1.0.14       2026-12-09      DW              Add system settings 'use_pqc' ('TRUE' or 'FALSE') and 'pqc_alg'. 
 --
 -- Remark: It is part of SMS installation program.
 -----------------------------------------------------------------------------------------------------
@@ -313,7 +314,7 @@ CREATE OR REPLACE TABLE sys_settings
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 LOCK TABLES `sys_settings` WRITE;
-INSERT INTO `sys_settings` VALUES ('audio_converter',"/usr/bin/ffmpeg -i '{input_file}' '{output_file}'"),('connection_mode','0'),('decoy_company_name','PDA Tools'),('msg_block_size','30'),('session_period','02:00:00'),('old_msg_delete_days','14'),('use_email_gateway','FALSE'),('email_gateway',''),('master_passwd','');
+INSERT INTO `sys_settings` VALUES ('audio_converter',"/usr/bin/ffmpeg -i '{input_file}' '{output_file}'"),('connection_mode','0'),('decoy_company_name','PDA Tools'),('msg_block_size','30'),('session_period','02:00:00'),('old_msg_delete_days','14'),('use_email_gateway','FALSE'),('email_gateway',''),('master_passwd',''),('use_pqc','FALSE')('pqc_alg','X25519MLKEM768:X25519:P-256');
 UNLOCK TABLES;
 
 CREATE OR REPLACE TABLE rsa_keypair
