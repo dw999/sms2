@@ -73,6 +73,8 @@
 //
 // V1.0.19       2026-06-03      DW              Functions on required library 'mlkem' have been changed, so it needs to be amended in 
 //                                               here accordingly. 
+//
+// V1.0.20       2026-12-09      DW              Required library 'mlkem' is changed again, it needs to be amended accordingly. 
 //#################################################################################################################################
 
 "use strict";
@@ -80,8 +82,9 @@ const decoder = require('arraybuffer-encoding');
 const hashwasm = require('hash-wasm'); 
 //const bcrypt = require('bcrypt');
 const crypto = require('node:crypto');
-//const { MlKem1024 } = require("mlkem");
-const { createMlKem1024 } = require("mlkem");
+//const { MlKem1024 } = require("mlkem");           // MLKEM version below 2.7.0
+//const { createMlKem1024 } = require("mlkem");     // MLKEM version 2.7.0 - 3.0.0
+const { createMlKem1024Decapsulator, generateMlKem1024KeyPair } = require("mlkem");    // MLKEM 3.1.0 or later
 const util = require('util');
 const dbs = require('../lib/db_lib.js');
 const wev = require('../lib/webenv_lib.js');
@@ -1550,13 +1553,18 @@ async function _generateKyberKeyPair() {
   let result = {pkey: '', skey: ''};
   
   try {
+    // Syntax used below MLKEM 2.7.0 // 
     //let kem = new MlKem1024();
     // pkey is public key, and skey is secret key. //
     //let [pkey, skey] = await kem.generateKeyPair(); 
     
-    let kem = await createMlKem1024();
+    // Syntax used from MLKEM 2.7.0 to 3.0.0 //
+    //let kem = await createMlKem1024();
     // pkey is public key, and skey is secret key. //
-    let [pkey, skey] = kem.generateKeyPair(); 
+    //let [pkey, skey] = kem.generateKeyPair(); 
+   
+    // Syntax used for MLKEM 3.1.0 or later //
+    const [pkey, skey] = await generateMlKem1024KeyPair();
     
     result = {pkey: pkey, skey: skey};
   }
@@ -1604,8 +1612,15 @@ exports.kyberDecap = async function(ct, skey) {
   let kem, shared_key;
   
   try {
-    kem = await createMlKem1024();
-    shared_key = kem.decap(ct, skey);
+    // For MLKEM 2.7.0 - 3.0.0 // 
+    //kem = await createMlKem1024();
+    //shared_key = kem.decap(ct, skey);
+
+    // For MLKEM 3.1.0 or later //    
+    kem = await createMlKem1024Decapsulator(skey);
+    shared_key = await kem.decap(ct);
+    // Erase the private key which the decapsulator holds, when it is no longer needed. //
+    kem.destroy();    
   }
   catch(e) {
     throw e;
@@ -1615,6 +1630,55 @@ exports.kyberDecap = async function(ct, skey) {
 }
 
 
+exports.getKyberClientModule = function() {
+  let js;
+  
+  try {
+    js = `
+    <script type="module">
+      // MLKEM version 3.1.0 or later only // 
+      import { createMlKem1024Encapsulator } from "/js/mlkem/esm/mod.js";
+
+      function base64Encode(u8) {
+        return btoa(String.fromCharCode.apply(null, u8))
+      }
+              
+      function base64Decode(str) {
+        return new Uint8Array(atob(str).split('').map(c => c.charCodeAt(0)))
+      }
+
+      globalThis.generateSharedCipherKey = async function(pkey_b64) {
+        try {
+          const pkey = base64Decode(pkey_b64);
+
+          const kem = await createMlKem1024Encapsulator(pkey); 
+          const [ct, skey] = await kem.encap();    
+              
+          const ct_b64 = base64Encode(ct);
+          const skey_b64 = base64Encode(skey);              
+          const secret = {ct: ct_b64, sk: skey_b64};
+          return secret;
+        } 
+        catch (err) {
+          console.log(err);
+          alert(err);
+        }
+      }
+    </script>    
+    `;
+  }
+  catch(e) {
+    throw e;
+  }
+  
+  return js;
+}
+
+
+/* 
+ * 2026-12-09 DW: Since function names and calling syntax of MLKEM library has been changed, this front-end library 
+ * can't be used anymore. It is for MLKEM version 2.7.0 to 3.0.0 only.   
+ *  
 exports.getKyberClientModule = function() {
   let js;
   
@@ -1661,7 +1725,7 @@ exports.getKyberClientModule = function() {
   
   return js;
 }
-
+*/
 
 /* 
  * 2024-09-18 DW: Since backend Crystals-Kyber (ML-KEM) library has been updated, this front-end library 
