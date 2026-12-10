@@ -14,6 +14,7 @@ What platforms SMS server support
 - Ubuntu 22.04 (x64 and Arm64) 
 - Ubuntu 24.04 (x64)
 - AlmaLinux 8 (x64)
+- AlmaLinux 10 (x64)
 - Rocky Linux 8 (x64)
 - Rocky Linux 10 (x64)   
 
