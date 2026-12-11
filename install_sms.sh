@@ -38,6 +38,7 @@
 # V2.0.01     2026-11-25      DW              Include Ubuntu 24.04 as SMS 2.0 supported platform.
 # V2.0.02     2026-12-04      DW              Include Rocky Linux 10 as SMS 2.0 supported platform.
 # V2.0.03     2026-12-10      DW              Include AlmaLinux 10 as SMS 2.0 supported platform.
+# V2.0.04     2026-12-11      DW              Include Ubuntu 26.04 as SMS 2.0 supported platform.
 #=========================================================================================================
 
 #-- Don't let screen blank --#
@@ -91,6 +92,14 @@ if [[ "$v" -eq 1 ]]
 then
   chmod +x ./install_sms2_almalinux_10.sh
   source ./install_sms2_almalinux_10.sh
+  exit 0
+fi
+
+v=`hostnamectl | grep "Ubuntu 26.04" | wc -l`
+if [[ "$v" -eq 1 ]]
+then
+  chmod +x ./install_sms2_ubuntu_26.sh
+  source ./install_sms2_ubuntu_26.sh
   exit 0
 fi
 
